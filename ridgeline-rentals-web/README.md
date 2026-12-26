@@ -11,7 +11,7 @@ or deploy the folder as-is to Netlify.
 | File | What it is |
 |---|---|
 | `index.html` | Home: hero, what a via ferrata is, how it works, trailhead location, the kit, before you go, photos, contact |
-| `rates.html` | Forwards to the prices on the homepage |
+| `rates.html` | Day rates, deposit vs. Gear Protection, climber requirements, returns |
 | `agreement.html` | The rental agreement and liability release, readable and printable |
 | `book.html` | Booking demo: calendar with availability, 1–2 day rentals, gear, climbers, safety video, e-signed agreement per adult, review |
 
@@ -20,9 +20,7 @@ or deploy the folder as-is to Netlify.
 - **Prices, stock, season dates, closures, contact info:** `js/config.js`. The rates page, booking page and agreement all read from it.
 - **Agreement wording:** `js/agreement.js`. Bump `VERSION` whenever the text changes so signed records show which version was agreed to. The Word copy is `assets/Trailside_Rentals_Rental_Agreement.docx`.
 - **Booking logic:** `js/booking.js`.
-- **Look and feel:** `css/site.css` (colors and fonts at the top) and `css/book.css` for booking. Rules are in `plan/design-brief.md`.
-- **Page text:** `tools/pages.py` writes the home, guide and agreement pages so the header and footer always match.
-- **Reviews:** add real ones to `reviews` in `js/config.js`. Empty means nothing shows on the live site.
+- **Look and feel:** `css/styles.css` (colors and fonts are the variables at the top).
 
 ## Demo vs. live
 
@@ -42,4 +40,4 @@ The booking page is a working front end with no backend yet:
 
 - Fonts: Oswald (headings) and Work Sans (body), from Google Fonts. Legal text uses Times New Roman. Auto signatures use Homemade Apple.
 - Colors: paper `#F1F1EF`, black, graphite `#3B3D3F`, glacier blue `#9FCBE6` / `#2B6A91`, juniper green `#4C6B4F` (used for "available").
-- Logo: `assets/logo/trailside-black.svg` and `trailside-white.svg`. Icons are `favicon.ico`, `apple-touch-icon.png`, `assets/icon-512.png`.
+- Logo: inline SVG in each page header and footer; icon files are `favicon.ico`, `apple-touch-icon.png`, `assets/icon-512.png`.
