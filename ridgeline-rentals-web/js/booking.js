@@ -1,7 +1,6 @@
 /* ==========================================================================
-   Trailside Rentals — booking flow (demo, Apple-style screens)
+   Trailside Rentals — booking flow (demo)
    Screens: 0 dates · 1 gear · 2 climbers · 3 video + agreement · 4 review/pay · 5 done
-   Spec: design/booking-apple/BOOKING-STYLE.md
    Availability is simulated (see demoBooked). Payment is not connected.
    When the backend exists, replace:
      - demoBooked()          -> GET /api/availability
@@ -16,7 +15,6 @@
   const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
   const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const money = (n) => "$" + (Math.round(n * 100) / 100).toLocaleString("en-US", { minimumFractionDigits: n % 1 ? 2 : 0 });
-  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   /* ---------- dates ---------- */
   const pad = (n) => String(n).padStart(2, "0");
@@ -78,7 +76,6 @@
     signerIdx: null,
     ref: null,
   };
-  const NAMES = ["Dates", "Gear", "Climbers", "Agreement", "Review", "Done"];
   const PROGRESS = 5; // screens 0–4 show progress
 
   /* ---------- calendar ---------- */
@@ -88,7 +85,7 @@
     $("#cal-prev").disabled = new Date(y, m, 1) <= new Date(firstDay.getFullYear(), firstDay.getMonth(), 1);
     $("#cal-next").disabled = new Date(y, m + 1, 1) > seasonEnd;
     const sel = rangeKeys();
-    let html = ["S", "M", "T", "W", "T", "F", "S"].map((d) => `<div class="dow" aria-hidden="true">${d}</div>`).join("");
+    let html = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => `<div class="dow" aria-hidden="true">${d}</div>`).join("");
     const lead = new Date(y, m, 1).getDay();
     for (let i = 0; i < lead; i++) html += `<span class="d blank" aria-hidden="true"></span>`;
     const n = new Date(y, m + 1, 0).getDate();
@@ -105,7 +102,8 @@
         label += `, ${s.left.kit} full kits left`;
       }
       if (k === sel[0]) cls.push("sel"); else if (sel.includes(k)) cls.push("in");
-      html += `<button type="button" class="${cls.join(" ")}" data-day="${k}" ${dis ? "disabled" : ""} aria-label="${esc(label)}" aria-pressed="${sel.includes(k)}"><span class="n">${d}</span><span class="dot"></span></button>`;
+      if (sel.length > 0 && k === sel[sel.length - 1]) cls.push("last");
+      html += `<button type="button" class="${cls.join(" ")}" data-day="${k}" ${dis ? "disabled" : ""} aria-label="${esc(label)}" aria-pressed="${sel.includes(k)}"><span class="n">${d}</span>${s.state === "open" ? `<span class="left">${s.left.kit} left</span>` : s.state === "soldout" ? `<span class="left">Full</span>` : ""}</button>`;
     }
     $("#cal").innerHTML = html;
   }
@@ -140,44 +138,9 @@
   function renderAvail() {
     const box = $("#avail");
     if (!box) return;
-    if (!state.start) { box.innerHTML = `<span class="avail__hint">${matchMedia("(hover: hover)").matches ? "Hover over a date to see what's left, or pick one." : "Tap a date to see what's left."}</span>`; return; }
-    const ks = rangeKeys();
-    const k = rangeLeft("kit"), l = rangeLeft("lanyard");
-    const when = ks.length === 1 ? fmt(parse(ks[0]), { weekday: "short", month: "short", day: "numeric" }) : `${fmt(parse(ks[0]), { month: "short", day: "numeric" })} – ${fmt(parse(ks[ks.length - 1]), { month: "short", day: "numeric" })}`;
-    box.innerHTML = `<span class="avail__when">${when}</span><span class="avail__n"><b class="${k <= cfg.lowStockAt ? "is-low" : ""}">${k}</b> kits</span><span class="avail__n"><b class="${l <= cfg.lowStockAt ? "is-low" : ""}">${l}</b> lanyards</span><span class="avail__sub">left${ks.length > 1 ? " for all your days" : ""}</span>`;
-  }
-  // Desktop: hover a date for half a second to see what's left that day.
-  function setupCalTip() {
-    if (!matchMedia("(hover: hover) and (pointer: fine)").matches) return;
-    const tip = document.createElement("div");
-    tip.className = "cal-tip"; tip.setAttribute("role", "status"); tip.hidden = true;
-    document.body.appendChild(tip);
-    let timer = 0, cur = null;
-    const hide = () => { clearTimeout(timer); timer = 0; cur = null; tip.hidden = true; tip.classList.remove("is-on"); };
-    $("#cal").addEventListener("pointerover", (e) => {
-      const b = e.target.closest(".d[data-day]");
-      if (!b || b === cur) return;
-      hide(); cur = b;
-      timer = setTimeout(() => {
-        const k = b.dataset.day, st = dayStatus(k);
-        const day = fmt(parse(k), { weekday: "long", month: "short", day: "numeric" });
-        let body;
-        if (st.state === "open") body = `<b>${st.left.kit}</b> kits · <b>${st.left.lanyard}</b> lanyards left`;
-        else if (st.state === "closed") body = esc(st.reason);
-        else if (st.state === "soldout") body = "Sold out";
-        else body = "Not bookable";
-        tip.innerHTML = `<span>${day}</span>${body}`;
-        tip.hidden = false;
-        const r = b.getBoundingClientRect(), tr = tip.getBoundingClientRect();
-        let x = r.left + r.width / 2 - tr.width / 2;
-        x = Math.max(8, Math.min(innerWidth - tr.width - 8, x));
-        tip.style.left = x + "px"; tip.style.top = (r.top + scrollY - tr.height - 8) + "px";
-        requestAnimationFrame(() => tip.classList.add("is-on"));
-      }, 500);
-    });
-    $("#cal").addEventListener("pointerleave", hide);
-    $("#cal").addEventListener("click", hide);
-    addEventListener("scroll", hide, { passive: true });
+    if (!state.start) { box.textContent = "Numbers show full kits left."; return; }
+    const n = rangeKeys().length;
+    box.innerHTML = `<b>${rangeLeft("kit")}</b> kits and <b>${rangeLeft("lanyard")}</b> lanyards left${n > 1 ? " for all your days" : ""}.`;
   }
 
   /* ---------- gear ---------- */
@@ -187,9 +150,9 @@
       const left = state.start ? rangeLeft(it.id) : 0;
       const q = state.qty[it.id];
       const len = state.days <= cfg.includedDays ? `${state.days} day${state.days > 1 ? "s" : ""}` : `${state.days} days`;
-      const sub = `${money(cfg.priceFor(it, state.days))} for ${len}${left <= cfg.lowStockAt ? ` · ${left ? left + " left" : "none left"}` : ""}`;
-      return `<div class="cell"><img class="thumb" src="${it.img}" alt=""><div class="lbl"><b>${it.name}</b><small>${sub}</small></div>
-        <span class="stepper" role="group" aria-label="${it.name} quantity"><button type="button" data-dec="${it.id}" aria-label="Remove one ${it.name}" ${q <= 0 ? "disabled" : ""}>−</button><i></i><button type="button" data-inc="${it.id}" aria-label="Add one ${it.name}" ${q >= left ? "disabled" : ""}>+</button></span><span class="qty ${q ? "" : "zero"}" aria-live="polite">${q}</span></div>`;
+      const sub = `${money(cfg.priceFor(it, state.days))} for ${len}`;
+      return `<div class="cell"><img class="thumb" src="${it.img}" alt=""><div class="lbl"><b>${it.name}</b><small>${sub}</small>${left <= cfg.lowStockAt ? `<small class="few">${left ? left + " left" : "None left"}</small>` : ""}</div>
+        <span class="stepper" role="group" aria-label="${it.name} quantity"><button type="button" data-dec="${it.id}" aria-label="Remove one ${it.name}" ${q <= 0 ? "disabled" : ""}>−</button><span class="qty" aria-live="polite">${q}</span><button type="button" data-inc="${it.id}" aria-label="Add one ${it.name}" ${q >= left ? "disabled" : ""}>+</button></span></div>`;
     }).join("");
   }
 
@@ -207,7 +170,7 @@
       lines.push([`${q} × ${it.name}, ${state.days} day${state.days > 1 ? "s" : ""}`, amt]);
     });
     const duo = cfg.duoFor(state.qty.kit, state.qty.lanyard);
-    if (duo.off) { lines.push([`Duo deal, ${duo.pairs} pair${duo.pairs > 1 ? "s" : ""}`, -duo.off]); total -= duo.off; }
+    if (duo.off) { lines.push(["Duo deal", -duo.off]); total -= duo.off; }
     const prot = state.qty.kit * itemById("kit").protection + state.qty.lanyard * itemById("lanyard").protection;
     const dep = Math.min(cfg.depositCap, state.qty.kit * itemById("kit").deposit + state.qty.lanyard * itemById("lanyard").deposit);
     if (state.protection === "protection" && prot) { lines.push(["Gear Protection", prot]); total += prot; }
@@ -215,7 +178,7 @@
     return { lines, total, hold, prot, dep, duo };
   }
   const datesShort = () => { const ks = rangeKeys(); const s = (k) => fmt(parse(k), { month: "short", day: "numeric" }); const L = ks[ks.length - 1]; return !ks.length ? "" : ks.length === 1 ? s(ks[0]) : parse(L).getMonth() === parse(ks[0]).getMonth() ? `${s(ks[0])}–${parse(L).getDate()}` : `${s(ks[0])} – ${s(L)}`; };
-  const datesLong = () => { const ks = rangeKeys(); const o = { weekday: "short", month: "short", day: "numeric" }; return !ks.length ? "" : ks.length === 1 ? fmt(parse(ks[0]), o) : `${fmt(parse(ks[0]), o)} – ${fmt(parse(ks[ks.length - 1]), o)}`; };
+  const datesLong = () => { const ks = rangeKeys(); const o = { month: "long", day: "numeric" }; return !ks.length ? "" : ks.length === 1 ? fmt(parse(ks[0]), o) : `${fmt(parse(ks[0]), o)} to ${parse(ks[0]).getMonth() === parse(ks[ks.length - 1]).getMonth() ? parse(ks[ks.length - 1]).getDate() : fmt(parse(ks[ks.length - 1]), o)}`; };
   function renderBar() {
     const p = pricing();
     $("#prot-amt").textContent = p.prot ? money(p.prot) : "";
@@ -223,14 +186,14 @@
     const main = $("#bar-main"), sub = $("#bar-sub"), btn = $("#a-next");
     btn.textContent = "Continue";
     if (state.step === 0) {
-      if (!state.start) { main.textContent = "Pick a date"; sub.textContent = "1 or 2 day rentals"; }
+      if (!state.start) { main.textContent = "Pick a date"; sub.textContent = "From $45"; }
       else { main.textContent = datesShort(); sub.textContent = `${rangeLeft("kit")} kits left`; }
     } else if (state.step === 3) {
       const list = signers(); const n = list.filter((s) => state.signatures[sigKey(s)]).length;
       main.textContent = `${n} of ${list.length} signed`; sub.textContent = state.videoDone ? "Video watched" : "Video not finished";
     } else {
       main.textContent = money(p.total);
-      sub.textContent = `${climberCount()} climber${climberCount() === 1 ? "" : "s"} · ${state.days} day${state.days > 1 ? "s" : ""}`;
+      sub.textContent = `${climberCount()} climber${climberCount() === 1 ? "" : "s"}, ${state.days} day${state.days > 1 ? "s" : ""}`;
     }
   }
 
@@ -252,7 +215,7 @@
                : `<div class="f-cell"><label for="c-name-${i}">Full legal name</label><input id="c-name-${i}" data-f="name" value="${esc(c.name)}" placeholder="First and last name" autocomplete="off"><span class="err"></span></div>
                   <div class="cell"><div class="seg" role="group" aria-label="Climber ${i + 1} age"><button type="button" data-age="adult" aria-pressed="${c.age === "adult"}">18 or older</button><button type="button" data-age="minor" aria-pressed="${c.age === "minor"}">14 to 17</button></div></div>`}
         ${c.age === "minor" ? `<div class="f-cell"><label for="c-guard-${i}">Parent or guardian on the route</label><select id="c-guard-${i}" data-f="guardian">${adults.map(({ c: a, i: ai }) => `<option value="${ai}" ${Number(c.guardian) === ai ? "selected" : ""}>${esc(a.name || "Climber " + (ai + 1))}</option>`).join("")}</select></div>` : ""}
-        <label class="cell tap"><span class="lbl">90–265 lbs, 62" reach</span><input class="sw" type="checkbox" role="switch" data-f="weightOk" ${c.weightOk ? "checked" : ""} aria-label="Climber ${i + 1} meets weight and reach"></label>
+        <label class="cell tap"><span class="lbl">90 to 265 lb, reaches 62 in</span><input class="sw" type="checkbox" role="switch" data-f="weightOk" ${c.weightOk ? "checked" : ""} aria-label="Climber ${i + 1} meets weight and reach"></label>
       </div>`;
     }).join("") + `<p class="g-foot">A parent or guardian signs the agreement for climbers aged 14 to 17 and must climb with them.</p>`;
   }
@@ -302,7 +265,7 @@
     const rec = state.signatures[sigKey(s)];
     const area = $("#sign-area");
     if (rec) {
-      area.innerHTML = `<div class="signed-card"><b>${esc(s.name)} signed <span class="ok-text">✓</span></b><img src="${rec.signature}" alt="Signature of ${esc(s.name)}"><span class="g-foot" style="padding:0">${new Date(rec.signedAt).toLocaleString("en-US")} · version ${rec.agreementVersion}</span><button type="button" class="sig-tools" style="border:0;background:none;padding:0;justify-content:flex-start" id="resign"><span style="color:var(--a-accent)">Clear and sign again</span></button></div>`;
+      area.innerHTML = `<div class="signed-card"><b>${esc(s.name)} signed </b><img src="${rec.signature}" alt="Signature of ${esc(s.name)}"><span class="g-foot">${new Date(rec.signedAt).toLocaleString("en-US")}, version ${rec.agreementVersion}</span><button type="button" class="sig-tools" id="resign">Clear and sign again</button></div>`;
       $("#resign").onclick = () => { delete state.signatures[sigKey(s)]; renderSigners(); };
       return;
     }
@@ -317,9 +280,9 @@
         <div class="g">${acks.map((a, n) => `<label class="cell tap legal"><span class="lbl">${esc(a)}</span><input class="sw" type="checkbox" role="switch" data-ack="${n}"></label>`).join("")}</div>
         <p class="g-label">Signature</p>
         <div class="g"><div class="f-cell"><label for="typed-name">Type your full legal name</label><input id="typed-name" autocomplete="off" placeholder="${esc(s.name)}"><span class="err" id="typed-err"></span></div></div>
-        <div class="sigbox" id="sig-pad" style="margin-top:10px"><canvas id="sig-canvas" aria-label="Signature"></canvas><span class="ph" id="sig-ph">Your signature appears when you type your name</span></div>
-        <div class="sig-tools"><span id="sig-mode-note">Generated from your typed name · ${fmt(today, { month: "short", day: "numeric", year: "numeric" })}</span><button type="button" id="sig-mode">Draw instead</button></div>
-        <div class="g" style="margin-top:14px"><label class="cell tap legal"><span class="lbl">${esc(AG.CONSENT)}</span><input class="sw" type="checkbox" role="switch" id="consent"></label></div>
+        <div class="sigbox" id="sig-pad"><canvas id="sig-canvas" aria-label="Signature"></canvas><span class="ph" id="sig-ph">Your signature appears when you type your name</span></div>
+        <div class="sig-tools"><span id="sig-mode-note">Made from your typed name, ${fmt(today, { month: "short", day: "numeric", year: "numeric" })}</span><button type="button" id="sig-mode">Draw instead</button></div>
+        <div class="g"><label class="cell tap legal"><span class="lbl">${esc(AG.CONSENT)}</span><input class="sw" type="checkbox" role="switch" id="consent"></label></div>
         <button type="button" class="a-btn block" id="sign-btn" disabled>Sign</button>
       </fieldset>`;
     const sc = $("#doc-scroll");
@@ -327,6 +290,7 @@
     const norm = (v) => v.trim().toLowerCase().replace(/\s+/g, " ");
     const nameOk = () => { const t = norm($("#typed-name").value); return !!t && t === norm(s.name); };
     const unlock = () => {
+      if (!sc.clientHeight) return; // still hidden behind the video
       if (sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 24) {
         $("#sign-fields").disabled = false;
         const st = $("#read-state"); st.classList.add("done");
@@ -339,7 +303,7 @@
     const check = () => {
       const boxes = $$("[data-ack]", area);
       const n = boxes.filter((b) => b.checked).length;
-      $("#ack-count").textContent = `· ${n} of ${boxes.length}`;
+      $("#ack-count").textContent = `(${n} of ${boxes.length})`;
       const typed = norm($("#typed-name").value);
       $("#typed-err").textContent = typed && !nameOk() ? "Type your name exactly as it appears above." : "";
       $("#sign-btn").disabled = !(n === boxes.length && nameOk() && pad.hasInk && $("#consent").checked);
@@ -374,7 +338,7 @@
       state.signerIdx = null;
       clearError();
       renderSigners();
-      $("#sign-hint").scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+      $("#sign-hint").scrollIntoView({ behavior: "auto", block: "start" });
     };
     function setupPad() {
       const wrap = $("#sig-pad"), cv = $("#sig-canvas");
@@ -395,7 +359,7 @@
       $("#sig-mode").onclick = () => {
         pad.mode = pad.mode === "type" ? "draw" : "type";
         $("#sig-mode").textContent = pad.mode === "type" ? "Draw instead" : "Use my typed name";
-        $("#sig-mode-note").textContent = pad.mode === "type" ? "Generated from your typed name" : "Sign with your finger or mouse";
+        $("#sig-mode-note").textContent = pad.mode === "type" ? "Made from your typed name" : "Sign with your finger or mouse";
         $("#sig-ph").textContent = pad.mode === "type" ? "Your signature appears when you type your name" : "Sign here";
         cv.style.cursor = pad.mode === "draw" ? "crosshair" : "default";
         clearPad(); drawTyped(); check();
@@ -425,6 +389,7 @@
       text.textContent = "Watched to the end";
       status.classList.add("done");
       $("#sign-card").classList.remove("is-locked");
+      renderSigners();
       clearError(); renderBar();
     });
   }
@@ -434,7 +399,7 @@
     const p = pricing();
     const list = signers();
     $("#rv-dates").textContent = datesLong();
-    $("#rv-gear").textContent = `${cfg.items.filter((i) => state.qty[i.id]).map((i) => `${state.qty[i.id]} ${i.name.toLowerCase()}`).join(", ")} · ${climberCount()} climber${climberCount() === 1 ? "" : "s"}`;
+    $("#rv-gear").textContent = `${cfg.items.filter((i) => state.qty[i.id]).map((i) => { const q = state.qty[i.id], n = i.id === "kit" ? "full kit" : i.id; return `${q} ${n}${q === 1 ? "" : i.id === "harness" ? "es" : "s"}`; }).join(", ")} for ${climberCount()} climber${climberCount() === 1 ? "" : "s"}`;
     $("#review").innerHTML = p.lines.map(([l, a]) => `<div class="cell"><span class="lbl">${esc(l)}</span><span class="num${a < 0 ? " ok-text" : ""}">${a < 0 ? "−" + money(-a) : money(a)}</span></div>`).join("") +
       `<div class="cell"><span class="lbl">Agreements</span><span class="ok-text">${list.filter((s) => state.signatures[sigKey(s)]).length} of ${list.length} signed</span></div>` +
       `<div class="cell"><span class="lbl">Safety video</span><span class="ok-text">Watched</span></div>` +
@@ -459,7 +424,6 @@
     try { const all = JSON.parse(localStorage.getItem("trailside_demo_bookings") || "[]"); all.push(record); localStorage.setItem("trailside_demo_bookings", JSON.stringify(all)); } catch (e) { /* storage unavailable */ }
     $("#pass").innerHTML = passHtml(state.pass);
   }
-  const LOGO = '<svg viewBox="0 0 220 52" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 46 L24 31 L32 35 L48 19 L56 24 L72 9 L81 13"/><path d="M81 13 H111 M81 18 H111"/><path d="M111 13 L118 6 L132 20 L142 16 L160 30 L170 26 L189 40 L198 37 L217 46"/></svg>';
   function qrSvg(seedStr) {
     // Placeholder pattern only. The real pass will carry a scannable code from the locker system.
     let seed = 0; for (const ch of seedStr) seed = (seed * 31 + ch.charCodeAt(0)) % 233280;
@@ -473,13 +437,13 @@
     return s + finder(0, 0) + finder(18, 0) + finder(0, 18) + "</g></svg>";
   }
   function passHtml(p) {
-    const d = (x) => x.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
-    return `<div class="top"><b>${LOGO}Trailside</b><span>${esc(p.ref)}</span></div>
-      <span class="lab" style="margin-top:18px">Locker code</span>
+    const d = (x) => x.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    return `<div class="top-row"><img src="assets/logo/trailside-white.svg" alt="Trailside Rentals"><span>${esc(p.ref)}</span></div>
+      <span class="lab">Locker code</span>
       <p class="code">${esc(p.code.slice(0, 3))} ${esc(p.code.slice(3))}</p>
-      <div class="grid"><div><span class="lab">Pickup</span><b>${d(p.validFrom)}</b></div><div><span class="lab">Return by</span><b>${d(p.validTo)}</b></div><div><span class="lab">Doors</span><b>${p.doors.map((x) => x.unit + x.door).join(" · ")}</b></div></div>
+      <div class="grid"><div><span class="lab">Pick up</span><b>${d(p.validFrom)}</b></div><div><span class="lab">Return by</span><b>${d(p.validTo)}</b></div><div><span class="lab">Door${p.doors.length > 1 ? "s" : ""}</span><b>${p.doors.map((x) => x.door).join(", ")}</b></div></div>
       <div class="qr">${qrSvg(p.code)}</div>
-      <p class="note">Ashley Gorge trailhead lockers · works offline</p>`;
+      <p class="note">7810 N Ashley Springs Rd, Vernal</p>`;
   }
   function download(name, html) {
     const a = document.createElement("a");
@@ -488,7 +452,7 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   }
   function downloadPass() {
-    const css = "body{margin:0;background:#F3F3F1;font-family:-apple-system,system-ui,sans-serif;padding:24px}.wpass{max-width:380px;margin:0 auto;border-radius:20px;background:linear-gradient(180deg,#1C2B36,#121A20);color:#fff;padding:18px 20px 22px}.top{display:flex;justify-content:space-between;align-items:center;font-size:14px}.top b{display:inline-flex;gap:8px;align-items:center}.top svg{width:30px;height:12px}.lab{display:block;font-size:11px;color:rgba(255,255,255,.6)}.code{font-size:40px;font-weight:600;letter-spacing:.06em;margin:2px 0 0}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}.grid b{display:block;font-size:15px}.qr{margin:18px auto 0;width:136px;height:136px;background:#fff;border-radius:10px;padding:10px}.note{font-size:12px;opacity:.7;text-align:center}";
+    const css = "body{margin:0;font-family:Arial,sans-serif;padding:20px}.wpass{max-width:400px;margin:0 auto;background:#18377c;color:#fff;padding:24px;border-radius:4px}.top-row{display:flex;justify-content:space-between}.top-row img{display:none}.top-row::before{content:'Trailside Rentals';font-weight:700}.lab{display:block;margin-top:22px;font-size:15px}.code{font-size:54px;font-weight:700;line-height:1;margin:0;color:#f4c430}.grid{display:flex;justify-content:space-between;gap:12px}.grid b{font-size:19px}.qr{width:168px;height:168px;margin-top:24px;padding:12px;background:#fff}.note{font-size:15px}";
     download(`Trailside-pass-${state.pass.ref}.html`, `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Trailside pass ${state.pass.ref}</title><style>${css}</style><div class="wpass">${passHtml(state.pass)}</div>`);
   }
   function downloadSigned() {
@@ -529,8 +493,7 @@
     const box = $(`.a-step[data-step="${state.step}"] .a-error`);
     if (!box) return;
     box.textContent = msg; box.hidden = false;
-    box.classList.remove("shake"); void box.offsetWidth; box.classList.add("shake");
-    box.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
+    box.scrollIntoView({ behavior: "auto", block: "center" });
   }
   function clearError() { $$(".a-error").forEach((b) => (b.hidden = true)); }
 
@@ -539,9 +502,8 @@
     const back = step < state.step;
     state.step = step;
     $$(".a-step").forEach((p) => { const on = Number(p.dataset.step) === step; p.classList.toggle("is-on", on); p.classList.toggle("is-back", on && back); });
-    $("#a-steps").innerHTML = step < PROGRESS ? Array.from({ length: PROGRESS }, (_, i) => `<i class="${i <= step ? "on" : ""}"></i>`).join("") : "";
-    $("#a-back-label").textContent = step === 0 || step === 5 ? "Home" : NAMES[step - 1];
-    $("#a-title").textContent = step === 5 ? "Confirmed" : step === 3 ? "Agreement" : step === 4 ? "Review" : "Book";
+    $("#a-back-label").textContent = step === 0 || step === 5 ? "Home" : "Back";
+    $("#a-title").textContent = step < PROGRESS ? `Step ${step + 1} of ${PROGRESS}` : "";
     $("#a-bar").classList.toggle("hide", step >= 4);
     clearError();
     if (step === 0) { renderCalendar(); renderLength(); }
@@ -550,7 +512,7 @@
     if (step === 3) renderSigners();
     if (step === 4) renderReview();
     renderBar();
-    if (!opts.initial) window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
+    if (!opts.initial) window.scrollTo({ top: 0, behavior: "auto" });
   }
   async function next() {
     const msg = validate(state.step);
@@ -580,6 +542,10 @@
       state.lead[f] = e.target.value;
       if (f === "name" && state.climbers[0]) { state.climbers[0].name = e.target.value; const c0 = $("#c-name-0"); if (c0) c0.textContent = e.target.value || "Your name"; refreshGuardianLabels(); }
     }));
+    document.querySelector('[data-step="2"]').addEventListener("input", (e) => {
+      const f = e.target.closest(".f-cell.has-error");
+      if (f) { setErr(e.target, ""); if (!$('[data-step="2"] .has-error')) clearError(); }
+    });
     $("#climbers").addEventListener("input", (e) => {
       const g = e.target.closest("[data-i]"); if (!g) return;
       const c = state.climbers[Number(g.dataset.i)];
@@ -599,7 +565,6 @@
     $("#signers").addEventListener("click", (e) => { const b = e.target.closest("[data-signer]"); if (b) { state.signerIdx = Number(b.dataset.signer); renderSigners(); } });
     $("#a-next").addEventListener("click", next);
     $$("[data-next]").forEach((b) => b.addEventListener("click", next));
-    setupCalTip();
     $("#a-back").addEventListener("click", () => { if (state.step === 0 || state.step === 5) location.href = "index.html"; else go(state.step - 1); });
     $$("[data-pay]").forEach((b) => b.addEventListener("click", async () => { await confirmBooking(); go(5); }));
     $("#dl-signed").addEventListener("click", downloadSigned);

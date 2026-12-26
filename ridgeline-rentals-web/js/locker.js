@@ -16,13 +16,9 @@
 (function () {
   "use strict";
 
-  // Locker layout approved by BLM: 3 units. Door counts are placeholders
-  // until the hardware is chosen.
-  const UNITS = [
-    { unit: "A", doors: 12 },
-    { unit: "B", doors: 12 },
-    { unit: "C", doors: 12 },
-  ];
+  // Door numbers printed on the lockers: 28 kit doors and 36 lanyard doors.
+  const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+  const KIT = range(1, 14).concat(range(51, 64)), LANYARD = range(15, 50);
 
   function seeded(str) {
     let h = 2166136261;
@@ -36,10 +32,10 @@
     async assignDoors(booking) {
       const climbers = booking.qty.kit + booking.qty.lanyard;
       const doors = [];
-      let n = seeded(booking.ref);
+      const n = seeded(booking.ref);
       for (let i = 0; i < climbers; i++) {
-        const u = UNITS[(n + i) % UNITS.length];
-        doors.push({ unit: u.unit, door: ((n >> 3) + i) % u.doors + 1, items: i < booking.qty.kit ? "Full kit" : "Lanyard" });
+        const kit = i < booking.qty.kit, set = kit ? KIT : LANYARD;
+        doors.push({ unit: "", door: set[(n + i) % set.length], items: kit ? "Full kit" : "Lanyard" });
       }
       const extras = [];
       if (booking.qty.helmet) extras.push(`${booking.qty.helmet} helmet${booking.qty.helmet > 1 ? "s" : ""}`);
