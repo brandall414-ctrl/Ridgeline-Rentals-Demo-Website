@@ -25,6 +25,7 @@ html { scroll-behavior: smooth; }
 .h-skip:focus { left: 12px; }
 .h-page h1, .h-page h2 { text-wrap: balance; }
 .h-page picture { display: contents; }
+.h-page source { display: none; }
 .wrap { max-width: 1240px; margin: 0 auto; padding: 0 var(--pad-r) 0 var(--pad-l); box-sizing: border-box; }
 
 /* ---------- global nav (glass #1) ---------- */
