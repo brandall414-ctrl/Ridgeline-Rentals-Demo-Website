@@ -1,7 +1,8 @@
 /* ==========================================================================
    Trailside Rentals — homepage motion
-   No pinned or scroll-jacked sections. One rAF loop, woken by scroll /
-   resize / pointer, sleeps when idle.
+   Photos never move with the scroll. The only things that move are the
+   carabiner rail on the left and the slow photo ring, which turns by itself
+   and can be dragged.
    ========================================================================== */
 (function () {
   "use strict";
@@ -24,15 +25,6 @@
   }
   $$("[data-year]").forEach((el) => (el.textContent = new Date().getFullYear()));
 
-  /* ---------- word split for headings ---------- */
-  $$("[data-split]").forEach((el) => {
-    const words = el.textContent.trim().split(/\s+/);
-    el.setAttribute("aria-label", el.textContent.trim());
-    el.innerHTML = words.map((w, i) => `<span class="w" aria-hidden="true"><span style="--i:${i}">${w}</span></span>`).join(" ");
-  });
-  const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("is-in"); io.unobserve(e.target); } }), { threshold: 0.15, rootMargin: "0px 0px -6% 0px" });
-  $$("[data-rise], [data-split]").forEach((el) => io.observe(el));
-
   /* ---------- nav ---------- */
   const nav = $("#h-nav");
   const tones = $$("[data-tone]");
@@ -50,13 +42,19 @@
     nav.classList.toggle("is-gray", tone === "gray");
   }
 
-  /* ---------- map toggle ---------- */
-  document.addEventListener("click", (e) => {
-    const b = e.target.closest("[data-map]"); const f = $("#map-frame");
-    if (!b || !f) return;
-    f.src = f.getAttribute("data-" + b.dataset.map);
+  /* ---------- map: loads by itself on a computer, on tap on a phone or slow connection ---------- */
+  const mapFrame = $("#map-frame"), mapBtn = $("#map-load"), mapSeg = $(".loc__seg");
+  const showMap = (view) => { mapFrame.src = mapFrame.getAttribute("data-" + view); mapBtn.hidden = true; mapSeg.hidden = false; };
+  mapBtn.addEventListener("click", () => showMap("trailhead"));
+  const net = navigator.connection || {};
+  if (fine && !mobile && !net.saveData && !/2g|3g/.test(net.effectiveType || "")) {
+    const mio = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { mio.disconnect(); if (!mapFrame.src) showMap("trailhead"); } }, { rootMargin: "300px" });
+    mio.observe(mapFrame);
+  }
+  $$("[data-map]").forEach((b) => b.addEventListener("click", () => {
+    showMap(b.dataset.map);
     $$("[data-map]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
-  });
+  }));
 
   /* ======================================================================
      The rail: cable, bolts, two carabiners
@@ -89,7 +87,7 @@
     rail.twist.style.strokeDashoffset = String(-Y);
 
     if (introStart == null) introStart = now;
-    const intro = reduce ? 1 : ease(clamp((now - introStart - 900) / 1300));
+    const intro = reduce ? 1 : ease(clamp((now - introStart - 150) / 1100));
     const baseA = H * (mobile ? 0.5 : 0.42);
     const gap = 92 * k;
     const ys = [lerp(-60, baseA, intro), lerp(-60 - gap, baseA + gap, intro)];
@@ -132,58 +130,23 @@
   }
 
   /* ======================================================================
-     Cover: load reveal, pointer tilt, light scroll parallax
+     Photo ring: turns slowly by itself (CSS), drag or swipe to turn it by
+     hand. Stops when it is off screen.
      ====================================================================== */
-  const cover = $(".cover"), wall = $("#cover-wall"), copy = $(".cover__copy");
-  const tilt = { x: 0, y: 0, tx: 0, ty: 0 };
-  if (fine && !reduce) {
-    cover.addEventListener("pointermove", (e) => { tilt.tx = (e.clientX / W - 0.5) * 2; tilt.ty = (e.clientY / H - 0.5) * 2; kick(); });
-    cover.addEventListener("pointerleave", () => { tilt.tx = 0; tilt.ty = 0; kick(); });
-  }
-  function drawCover() {
-    if (Y > H * 1.2) return false;
-    tilt.x = lerp(tilt.x, tilt.tx, 0.08); tilt.y = lerp(tilt.y, tilt.ty, 0.08);
-    const sc = reduce ? 0 : Y;
-    wall.style.transform = `translate3d(${(tilt.x * -10).toFixed(2)}px, ${(-sc * 0.12 + tilt.y * -6).toFixed(2)}px, 0) rotateY(${(tilt.x * -5).toFixed(3)}deg) rotateX(${(tilt.y * 3).toFixed(3)}deg)`;
-    copy.style.transform = `translate3d(${(tilt.x * 6).toFixed(2)}px, ${(sc * 0.18).toFixed(2)}px, 0)`;
-    copy.style.opacity = String(clamp(1 - sc / (H * 0.85)));
-    return Math.abs(tilt.x - tilt.tx) > 0.001 || Math.abs(tilt.y - tilt.ty) > 0.001;
-  }
-
-  /* ======================================================================
-     Collage: tiles fly in from depth once, then drift a little with
-     scroll (depth-based) and tilt toward the pointer on desktop.
-     ====================================================================== */
-  const collage = $(".collage"), world = $("#collage-world");
-  const tiles = $$(".tile", world);
-  tiles.forEach((t, i) => t.style.setProperty("--i", i));
-  let tileZ = [];
-  const measureTiles = () => { tileZ = tiles.map((t) => parseFloat(t.style.getPropertyValue(mobile ? "--mz" : "--z")) || 0); };
-  new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) collage.classList.add("is-in"); }), { threshold: 0.12 }).observe(world);
-  if (fine && !reduce) {
-    collage.addEventListener("pointermove", (e) => {
-      const r = world.getBoundingClientRect();
-      const nx = clamp((e.clientX - r.left) / r.width) - 0.5, ny = clamp((e.clientY - r.top) / r.height) - 0.5;
-      world.style.setProperty("--ty", (nx * 7).toFixed(2) + "deg");
-      world.style.setProperty("--tx", (ny * -5).toFixed(2) + "deg");
-    });
-    collage.addEventListener("pointerleave", () => { world.style.setProperty("--ty", "0deg"); world.style.setProperty("--tx", "0deg"); });
-  }
-  function drawCollage() {
-    if (reduce || !collage.classList.contains("is-in")) return;
-    const r = world.getBoundingClientRect();
-    if (r.bottom < -100 || r.top > H + 100) return;
-    const p = (r.top + r.height / 2 - H / 2) / H;           // -1..1 around the screen centre
-    tiles.forEach((t, i) => {
-      const z = tileZ[i] || 0;
-      t.style.setProperty("--py", (p * (z / 170) * (mobile ? 26 : 46)).toFixed(1));
-    });
-  }
-  // the clip plays only while it's on screen
-  const clipVideo = $("#clip-video");
-  if (clipVideo) {
-    if (reduce) clipVideo.setAttribute("controls", "");
-    else new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) clipVideo.play().catch(() => {}); else clipVideo.pause(); }), { threshold: 0.2 }).observe(clipVideo);
+  const ring = $("#ring"), spin = $(".ring__spin", ring), ringBtn = $("#ring-btn");
+  const turn = spin.getAnimations ? spin.getAnimations()[0] : null;
+  if (turn) {
+    const LAP = turn.effect.getComputedTiming().duration;
+    let paused = reduce, seen = false, drag = null;
+    const sync = () => { if (paused || !seen || drag) turn.pause(); else turn.play(); ringBtn.textContent = paused ? "Play photos" : "Pause photos"; };
+    ringBtn.hidden = false;
+    ringBtn.addEventListener("click", () => { paused = !paused; sync(); });
+    new IntersectionObserver((es) => { seen = es[es.length - 1].isIntersecting; sync(); }, { rootMargin: "80px" }).observe(ring);
+    ring.addEventListener("pointerdown", (e) => { if (e.button) return; drag = { x: e.clientX, t: Number(turn.currentTime) || 0, r: parseFloat(getComputedStyle(ring).getPropertyValue("--R")) }; ring.setPointerCapture(e.pointerId); ring.classList.add("is-drag"); sync(); });
+    ring.addEventListener("pointermove", (e) => { if (!drag) return; const laps = (drag.x - e.clientX) / (2 * Math.PI * drag.r); turn.currentTime = (((drag.t + laps * LAP) % LAP) + LAP) % LAP; });
+    const drop = () => { if (!drag) return; drag = null; ring.classList.remove("is-drag"); sync(); };
+    ring.addEventListener("pointerup", drop); ring.addEventListener("pointercancel", drop);
+    sync();
   }
 
   /* ======================================================================
@@ -222,15 +185,6 @@
   // let a mouse wheel's vertical scroll pass through to the page; horizontal trackpad swipes still move the row
   galState();
 
-  /* ---------- end background drift ---------- */
-  const end = $(".end"), endBg = $(".end__bg");
-  function drawEnd() {
-    if (reduce) return;
-    const r = end.getBoundingClientRect();
-    if (r.bottom < 0 || r.top > H) return;
-    endBg.style.setProperty("--py", (r.top * -0.1).toFixed(1));
-  }
-
   /* ======================================================================
      Loop
      ====================================================================== */
@@ -239,17 +193,12 @@
     raf = 0;
     Y = scrollY;
     updateNav();
-    let busy = drawRail(now);
-    busy = drawCover() || busy;
-    drawCollage();
-    drawEnd();
-    if (busy) kick();
+    if (drawRail(now)) kick();
   }
   function kick() { if (!raf) raf = requestAnimationFrame(frame); }
   function layout() {
     W = innerWidth; H = innerHeight; mobile = W <= 760;
     measureBolts();
-    measureTiles();
     galState();
     kick();
   }
@@ -261,9 +210,4 @@
 
   buildBolts();
   layout();
-  let revealed = false;
-  const reveal = () => { if (revealed) return; revealed = true; requestAnimationFrame(() => requestAnimationFrame(() => { document.body.classList.remove("is-loading"); introStart = performance.now(); kick(); })); };
-  const img = $(".cover__climber");
-  if (img.complete) reveal();
-  else { img.addEventListener("load", reveal, { once: true }); img.addEventListener("error", reveal, { once: true }); setTimeout(reveal, 1800); }
 })();

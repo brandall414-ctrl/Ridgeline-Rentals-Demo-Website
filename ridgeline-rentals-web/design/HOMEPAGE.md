@@ -31,3 +31,11 @@ Run `screens.py` (scratchpad) against the local server after any booking UI chan
 - "How to secure gear for your trip." and "Tips and tricks." (three matching blue-accent cards with icons).
 - Phones: every section has tighter type and spacing (see the "phones: keep the page short" block at the end of home.css
   and info.css). Check horizontal overflow at 360px wide after any change.
+
+## Jan 1, 2027 changes
+- Photos never move with the scroll. No parallax, tilt, word reveals or fade-ups. The carabiner rail stays.
+- Photo collage is one slow ring (`.ring` in home.css, 10 photos, one lap in 150 s). Drag to turn, pause button, stops off screen.
+- The ladder video is gone from the homepage (907 KB); a still is used instead.
+- All pictures load from `assets/web/` as AVIF with a WebP fallback; `-s` files are the phone size. Originals stay in their old folders.
+- Google map loads on tap on phones and slow connections, by itself on computers.
+- Headings have no period at the end. Tip cards are plain, no colored bars or icon tiles.

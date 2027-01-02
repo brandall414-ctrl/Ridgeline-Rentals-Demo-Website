@@ -35,7 +35,7 @@ window.TRAILSIDE = {
       perClimber: true,
       protection: 8,   // Gear Protection fee, per rental
       deposit: 150,    // refundable card hold if no Gear Protection
-      img: "assets/gear/full-kit.png",
+      img: "assets/web/thumb-full-kit.webp",
     },
     {
       id: "lanyard",
@@ -47,7 +47,7 @@ window.TRAILSIDE = {
       perClimber: true,
       protection: 5,
       deposit: 80,
-      img: "assets/gear/lanyard.png",
+      img: "assets/web/thumb-lanyard.webp",
     },
     {
       id: "helmet",
@@ -59,7 +59,7 @@ window.TRAILSIDE = {
       perClimber: false,
       protection: 0,
       deposit: 0,
-      img: "assets/gear/helmet.png",
+      img: "assets/web/thumb-helmet.webp",
     },
     {
       id: "harness",
@@ -71,7 +71,7 @@ window.TRAILSIDE = {
       perClimber: false,
       protection: 0,
       deposit: 0,
-      img: "assets/gear/harness.png",
+      img: "assets/web/thumb-harness.webp",
     },
   ],
 
@@ -86,9 +86,8 @@ window.TRAILSIDE = {
   // Safety video every renter must watch to the end before signing.
   // Placeholder clip until the real video is filmed.
   safetyVideo: {
-    src: "assets/video/safety-video-placeholder.mp4",
-    webm: "assets/video/safety-video-placeholder.webm",
-    poster: "assets/video/safety-video-poster.jpg",
+    src: "assets/web/safety-placeholder.mp4",
+    poster: "assets/web/safety-poster.jpg",
   },
 
   // Demo only: fake existing bookings so the calendar shows real-looking

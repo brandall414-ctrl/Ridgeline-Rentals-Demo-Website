@@ -410,7 +410,7 @@
   function setupVideo() {
     const v = $("#safety-video");
     v.poster = cfg.safetyVideo.poster;
-    v.innerHTML = `<source src="${cfg.safetyVideo.webm}" type="video/webm"><source src="${cfg.safetyVideo.src}" type="video/mp4">`;
+    v.innerHTML = `<source src="${cfg.safetyVideo.src}" type="video/mp4">`;
     v.load();
     const bar = $("#video-bar"), status = $("#video-status"), text = $("#video-status-text");
     v.addEventListener("timeupdate", () => {

@@ -10,7 +10,7 @@
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Homemade+Apple&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Homemade+Apple&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
   <link rel="stylesheet" href="css/apple.css" />
 </head>
 <body class="a-page">
@@ -18,7 +18,7 @@
     <div class="a-top__in">
       <button class="a-back" type="button" id="a-back"><svg viewBox="0 0 11 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2 2 9l7 7"/></svg><span id="a-back-label">Home</span></button>
       <span class="a-top__title" id="a-title">Book</span>
-      <a class="a-top__logo" href="index.html" aria-label="Trailside Rentals home"><img src="assets/logo/trailside-logo.png" width="640" height="525" alt="" /></a>
+      <a class="a-top__logo" href="index.html" aria-label="Trailside Rentals home"><img src="assets/web/logo.webp" width="640" height="525" alt="" /></a>
     </div>
     <div class="a-steps" id="a-steps" aria-hidden="true"></div>
   </header>
@@ -94,7 +94,7 @@
       <h1 class="a-title" id="t4">Review and pay.</h1>
       <p class="a-sub">Ashley Gorge trailhead lockers</p>
       <p class="a-error" role="alert" hidden></p>
-      <div class="order"><img src="assets/gear/full-kit.png" alt=""><div><b id="rv-dates"></b><span id="rv-gear"></span></div></div>
+      <div class="order"><img src="assets/web/thumb-full-kit.webp" alt=""><div><b id="rv-dates"></b><span id="rv-gear"></span></div></div>
       <p class="g-label">Summary</p>
       <div class="g" id="review"></div>
       <div class="total-row"><span style="font-weight:600">Total</span><b id="rv-total"></b></div>
@@ -123,9 +123,9 @@
     <div class="a-bar__in"><div class="t"><b id="bar-main">$0</b><span id="bar-sub">Pick a date</span></div><button class="a-btn" type="button" id="a-next">Continue</button></div>
   </div>
 
-  <script src="js/config.js"></script>
-  <script src="js/agreement.js"></script>
-  <script src="js/locker.js"></script>
-  <script src="js/booking.js"></script>
+  <script defer src="js/config.js"></script>
+  <script defer src="js/agreement.js"></script>
+  <script defer src="js/locker.js"></script>
+  <script defer src="js/booking.js"></script>
 </body>
 </html>
